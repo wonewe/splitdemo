@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-container">
+    <div class="header">
+      <h1>SplitDemo</h1>
+      <p class="subtitle">인터랙티브 데모 캡처 도구</p>
+    </div>
+
+    <div class="demo-title-section">
+      <input type="text" id="demo-title" placeholder="데모 제목..." />
+    </div>
+
+    <div class="actions">
+      <button id="btn-capture" class="btn btn-primary">
+        <span class="btn-icon">&#9673;</span>
+        스텝 캡처
+      </button>
+    </div>
+
+    <div id="status" class="status hidden"></div>
+
+    <div class="steps-section">
+      <div class="steps-header">
+        <h2>스텝 <span id="step-count" class="badge">0</span></h2>
+        <button id="btn-clear" class="btn btn-small btn-danger" title="모든 스텝 삭제">초기화</button>
+      </div>
+      <div id="step-list" class="step-list">
+        <p class="empty-state">캡처된 스텝이 없습니다</p>
+      </div>
+    </div>
+
+    <div class="export-section">
+      <button id="btn-export" class="btn btn-secondary" disabled>
+        JSON 내보내기
+      </button>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

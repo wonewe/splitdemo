@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SplitDemo - 에디터</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Load Screen -->
+  <div id="load-screen" class="load-screen">
+    <div class="load-content">
+      <div class="load-logo-mark">S</div>
+      <h1 class="load-logo">SplitDemo</h1>
+      <p class="load-subtitle">인터랙티브 프로덕트 데모 에디터</p>
+      <div id="drop-zone" class="drop-zone">
+        <svg class="drop-icon-svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <p class="drop-main"><code>.splitdemo.json</code> 파일을 여기에 놓으세요</p>
+        <p class="drop-hint">또는 클릭하여 파일 선택</p>
+        <input type="file" id="file-input" accept=".json" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Editor Workspace -->
+  <div id="editor" class="editor hidden">
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <div class="toolbar-logo-mark">S</div>
+        <span class="toolbar-title" id="toolbar-title"></span>
+      </div>
+      <div class="toolbar-center">
+        <button id="btn-mode" class="toolbar-btn mode-btn" data-mode="edit">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          편집
+        </button>
+        <button id="btn-undo" class="toolbar-btn" title="실행취소 (Ctrl+Z)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+        </button>
+        <button id="btn-add-step" class="toolbar-btn" title="새 스텝 추가">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          스텝
+        </button>
+      </div>
+      <div class="toolbar-right">
+        <button id="btn-export-json" class="toolbar-btn" title="프로젝트를 JSON으로 저장">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          저장
+        </button>
+        <button id="btn-export-html" class="toolbar-btn btn-accent" title="독립 실행 HTML 내보내기">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          내보내기
+        </button>
+        <button id="btn-deploy" class="toolbar-btn btn-deploy" title="GitHub PR로 배포">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>
+          배포
+        </button>
+      </div>
+    </div>
+
+    <!-- Main workspace -->
+    <div class="workspace">
+      <!-- Tool Panel (left) -->
+      <div id="tool-panel" class="tool-panel">
+        <div class="tool-section">
+          <div class="tool-section-label">도구</div>
+          <div class="tool-grid">
+            <button class="tool-btn active" data-tool="select" title="선택 및 이동">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
+              <span>선택</span>
+            </button>
+            <button class="tool-btn" data-tool="tooltip" title="툴팁 추가">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <span>툴팁</span>
+            </button>
+            <button class="tool-btn" data-tool="highlight" title="하이라이트 추가">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2" stroke-dasharray="4 2"/></svg>
+              <span>하이라이트</span>
+            </button>
+            <button class="tool-btn" data-tool="hotspot" title="핫스팟 추가">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/></svg>
+              <span>핫스팟</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="tool-section">
+          <div class="tool-section-label">스텝</div>
+          <div id="steps-panel" class="steps-panel"></div>
+        </div>
+
+        <!-- Properties panel -->
+        <div id="props-panel" class="props-panel hidden">
+          <div class="tool-section-label">속성</div>
+          <div class="prop-group">
+            <label>텍스트</label>
+            <textarea id="prop-text" rows="3" placeholder="어노테이션 텍스트..."></textarea>
+          </div>
+          <div class="prop-group">
+            <label>색상</label>
+            <input type="color" id="prop-color" value="#7C5CFC" />
+          </div>
+          <div class="prop-group" id="prop-arrow-group">
+            <label>화살표 방향</label>
+            <select id="prop-arrow">
+              <option value="top">위</option>
+              <option value="bottom">아래</option>
+              <option value="left">왼쪽</option>
+              <option value="right">오른쪽</option>
+            </select>
+          </div>
+          <div class="prop-group">
+            <label>위치</label>
+            <div class="prop-row">
+              <input type="number" id="prop-x" placeholder="X" />
+              <input type="number" id="prop-y" placeholder="Y" />
+            </div>
+          </div>
+          <div class="prop-group">
+            <label>크기</label>
+            <div class="prop-row">
+              <input type="number" id="prop-w" placeholder="W" />
+              <input type="number" id="prop-h" placeholder="H" />
+            </div>
+          </div>
+          <button id="btn-delete-annotation" class="btn-delete">어노테이션 삭제</button>
+        </div>
+      </div>
+
+      <!-- Browser Mockup (center) -->
+      <div class="browser-viewport">
+        <div class="browser-wrapper">
+          <div class="browser-frame" id="browser-frame">
+            <div class="browser-chrome">
+              <div class="traffic-lights">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+              </div>
+              <div class="address-bar" id="address-bar">https://example.com</div>
+            </div>
+            <div class="browser-content" id="browser-content">
+              <iframe id="demo-iframe" sandbox="allow-same-origin"></iframe>
+              <div id="annotation-overlay" class="annotation-overlay"></div>
+            </div>
+          </div>
+          <!-- Bottom step navigation (Arcade style) -->
+          <div class="step-nav" id="step-nav">
+            <button id="btn-prev" class="step-nav-arrow" title="이전 스텝" disabled>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <div class="step-dots" id="step-dots"></div>
+            <button id="btn-next" class="step-nav-arrow" title="다음 스텝" disabled>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+            <span id="step-indicator" class="step-indicator-label"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Token Modal -->
+  <div id="token-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h3 class="modal-title">GitHub 토큰 설정</h3>
+      <p class="modal-desc">배포하려면 GitHub Personal Access Token이 필요합니다.<br><code>repo</code> 스코프 권한이 있어야 합니다.</p>
+      <input type="password" id="token-input" class="modal-input" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
+      <div class="modal-actions">
+        <button id="token-cancel" class="modal-btn modal-btn-cancel">취소</button>
+        <button id="token-save" class="modal-btn modal-btn-save">저장 후 배포</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Deploy Result Modal -->
+  <div id="deploy-result-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h3 class="modal-title" id="deploy-result-title">배포 완료</h3>
+      <p class="modal-desc" id="deploy-result-message"></p>
+      <div class="modal-actions">
+        <button id="deploy-result-close" class="modal-btn modal-btn-save">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script src="player.js"></script>
+</body>
+</html>
