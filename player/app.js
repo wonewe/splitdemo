@@ -816,26 +816,55 @@
 
     setDeployButtonState(true);
 
+    let step = '';
     try {
       // 1. Get main branch SHA
+      step = 'main 브랜치 조회';
       const refData = await githubAPI('GET', `/repos/${GITHUB_REPO}/git/ref/heads/main`, token);
       const mainSha = refData.object.sha;
 
-      // 2. Create new branch
-      await githubAPI('POST', `/repos/${GITHUB_REPO}/git/refs`, token, {
-        ref: `refs/heads/${branchName}`,
-        sha: mainSha,
+      // 2. Create blob (handles large files)
+      step = '파일 업로드';
+      const contentBase64 = btoa(unescape(encodeURIComponent(html)));
+      const blobData = await githubAPI('POST', `/repos/${GITHUB_REPO}/git/blobs`, token, {
+        content: contentBase64,
+        encoding: 'base64',
       });
 
-      // 3. Commit file
-      const contentBase64 = btoa(unescape(encodeURIComponent(html)));
-      await githubAPI('PUT', `/repos/${GITHUB_REPO}/contents/${GITHUB_DEPLOY_PATH}/${filename}.html`, token, {
+      // 3. Get base tree
+      step = '트리 조회';
+      const commitData = await githubAPI('GET', `/repos/${GITHUB_REPO}/git/commits/${mainSha}`, token);
+      const baseTreeSha = commitData.tree.sha;
+
+      // 4. Create tree with new file
+      step = '트리 생성';
+      const treeData = await githubAPI('POST', `/repos/${GITHUB_REPO}/git/trees`, token, {
+        base_tree: baseTreeSha,
+        tree: [{
+          path: `${GITHUB_DEPLOY_PATH}/${filename}.html`,
+          mode: '100644',
+          type: 'blob',
+          sha: blobData.sha,
+        }],
+      });
+
+      // 5. Create commit
+      step = '커밋 생성';
+      const newCommit = await githubAPI('POST', `/repos/${GITHUB_REPO}/git/commits`, token, {
         message: `feat(demo-sales): add ${title} demo`,
-        content: contentBase64,
-        branch: branchName,
+        tree: treeData.sha,
+        parents: [mainSha],
+      });
+
+      // 6. Create branch pointing to new commit
+      step = '브랜치 생성';
+      await githubAPI('POST', `/repos/${GITHUB_REPO}/git/refs`, token, {
+        ref: `refs/heads/${branchName}`,
+        sha: newCommit.sha,
       });
 
       // 4. Create PR
+      step = 'PR 생성';
       const prData = await githubAPI('POST', `/repos/${GITHUB_REPO}/pulls`, token, {
         title: `feat(demo-sales): ${title} 데모 추가`,
         head: branchName,
@@ -845,14 +874,12 @@
 
       showDeployResult('배포 완료', `PR이 생성되었습니다.<br><a href="${escapeHTML(prData.html_url)}" target="_blank" rel="noopener">${escapeHTML(prData.html_url)}</a>`);
     } catch (err) {
-      let msg = err.message;
+      let msg = `[${step}] ${err.message}`;
       if (err.status === 401) {
         msg = '토큰이 유효하지 않습니다. 토큰을 다시 설정해 주세요.';
         localStorage.removeItem(TOKEN_KEY);
-      } else if (err.status === 422) {
-        msg = '브랜치가 이미 존재하거나 요청이 잘못되었습니다. 다시 시도해 주세요.';
       } else if (err.status === 404) {
-        msg = '리포지토리를 찾을 수 없거나 접근 권한이 없습니다.';
+        msg = `[${step}] 리포지토리를 찾을 수 없거나 접근 권한이 없습니다.`;
       }
       showDeployResult('배포 실패', escapeHTML(msg));
     } finally {
