@@ -813,42 +813,82 @@
     const html = window.SplitDemoExport(demo);
     const timestamp = Date.now();
     const branchName = `splitdemo/${filename}-${timestamp}`;
+    const folderPath = `${GITHUB_DEPLOY_PATH}/${filename}-${timestamp}`;
 
     setDeployButtonState(true);
 
     let step = '';
     try {
+      // Extract base64 images from HTML, replace with relative paths
+      step = '이미지 추출';
+      const images = [];
+      const processedHtml = html.replace(
+        /(<img\s[^>]*src\s*=\s*["'])(data:image\/([^;]+);base64,([^"']+))(["'][^>]*>)/gi,
+        (match, prefix, fullDataUrl, ext, base64Data, suffix) => {
+          const imgName = `img_${images.length}.${ext === 'jpeg' ? 'jpg' : ext}`;
+          images.push({ name: imgName, base64: base64Data });
+          return `${prefix}${imgName}${suffix}`;
+        }
+      );
+      // Also handle CSS background-image with data URIs
+      const finalHtml = processedHtml.replace(
+        /(url\(\s*["']?)(data:image\/([^;]+);base64,([^"')]+))(["']?\s*\))/gi,
+        (match, prefix, fullDataUrl, ext, base64Data, suffix) => {
+          const imgName = `img_${images.length}.${ext === 'jpeg' ? 'jpg' : ext}`;
+          images.push({ name: imgName, base64: base64Data });
+          return `${prefix}${imgName}${suffix}`;
+        }
+      );
+
       // 1. Get main branch SHA
       step = 'main 브랜치 조회';
       const refData = await githubAPI('GET', `/repos/${GITHUB_REPO}/git/ref/heads/main`, token);
       const mainSha = refData.object.sha;
 
-      // 2. Create blob (handles large files)
-      step = '파일 업로드';
-      const contentBase64 = btoa(unescape(encodeURIComponent(html)));
-      const blobData = await githubAPI('POST', `/repos/${GITHUB_REPO}/git/blobs`, token, {
-        content: contentBase64,
+      // 2. Upload image blobs
+      step = '이미지 업로드';
+      const treeItems = [];
+      for (let i = 0; i < images.length; i++) {
+        step = `이미지 업로드 (${i + 1}/${images.length})`;
+        const imgBlob = await githubAPI('POST', `/repos/${GITHUB_REPO}/git/blobs`, token, {
+          content: images[i].base64,
+          encoding: 'base64',
+        });
+        treeItems.push({
+          path: `${folderPath}/${images[i].name}`,
+          mode: '100644',
+          type: 'blob',
+          sha: imgBlob.sha,
+        });
+      }
+
+      // 3. Upload HTML blob
+      step = 'HTML 업로드';
+      const htmlBase64 = btoa(unescape(encodeURIComponent(finalHtml)));
+      const htmlBlob = await githubAPI('POST', `/repos/${GITHUB_REPO}/git/blobs`, token, {
+        content: htmlBase64,
         encoding: 'base64',
       });
+      treeItems.push({
+        path: `${folderPath}/index.html`,
+        mode: '100644',
+        type: 'blob',
+        sha: htmlBlob.sha,
+      });
 
-      // 3. Get base tree
+      // 4. Get base tree
       step = '트리 조회';
       const commitData = await githubAPI('GET', `/repos/${GITHUB_REPO}/git/commits/${mainSha}`, token);
       const baseTreeSha = commitData.tree.sha;
 
-      // 4. Create tree with new file
+      // 5. Create tree with all files
       step = '트리 생성';
       const treeData = await githubAPI('POST', `/repos/${GITHUB_REPO}/git/trees`, token, {
         base_tree: baseTreeSha,
-        tree: [{
-          path: `${GITHUB_DEPLOY_PATH}/${filename}.html`,
-          mode: '100644',
-          type: 'blob',
-          sha: blobData.sha,
-        }],
+        tree: treeItems,
       });
 
-      // 5. Create commit
+      // 6. Create commit
       step = '커밋 생성';
       const newCommit = await githubAPI('POST', `/repos/${GITHUB_REPO}/git/commits`, token, {
         message: `feat(demo-sales): add ${title} demo`,
@@ -856,14 +896,14 @@
         parents: [mainSha],
       });
 
-      // 6. Create branch pointing to new commit
+      // 7. Create branch pointing to new commit
       step = '브랜치 생성';
       await githubAPI('POST', `/repos/${GITHUB_REPO}/git/refs`, token, {
         ref: `refs/heads/${branchName}`,
         sha: newCommit.sha,
       });
 
-      // 4. Create PR
+      // 8. Create PR
       step = 'PR 생성';
       const prData = await githubAPI('POST', `/repos/${GITHUB_REPO}/pulls`, token, {
         title: `feat(demo-sales): ${title} 데모 추가`,
